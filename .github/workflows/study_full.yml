@@ -1,0 +1,73 @@
+name: study-full
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/jvm /usr/local/.ghcup /opt/hostedtoolcache /usr/share/swift /usr/local/share/nvm
+          sudo apt-get clean
+          df -h /
+      - name: Install ipsw
+        run: |
+          curl -fL -o ipsw.tar.gz https://github.com/blacktop/ipsw/releases/download/v3.1.763/ipsw_3.1.763_linux_x86_64.tar.gz
+          tar xzf ipsw.tar.gz
+          ./ipsw version
+      - name: Extract images (remote)
+        run: |
+          mkdir -p out report
+          URL="https://updates.cdn-apple.com/2026FallFCS/a78b8702-7658-49ec-a510-29b8e47ba505/iPhone14,2_27.3_24C69_Restore.ipsw"
+          cat > list.txt <<'EOF'
+SpringBoard|/System/Library/PrivateFrameworks/SpringBoard.framework/SpringBoard
+SpringBoardHome|/System/Library/PrivateFrameworks/SpringBoardHome.framework/SpringBoardHome
+SpringBoardUIServices|/System/Library/PrivateFrameworks/SpringBoardUIServices.framework/SpringBoardUIServices
+BackBoardServices|/System/Library/PrivateFrameworks/BackBoardServices.framework/BackBoardServices
+PosterBoard|/System/Library/PrivateFrameworks/PosterBoard.framework/PosterBoard
+PosterKit|/System/Library/PrivateFrameworks/PosterKit.framework/PosterKit
+Wallpaper|/System/Library/PrivateFrameworks/Wallpaper.framework/Wallpaper
+ControlCenterUI|/System/Library/PrivateFrameworks/ControlCenterUI.framework/ControlCenterUI
+IconServices|/System/Library/PrivateFrameworks/IconServices.framework/IconServices
+ToneLibrary|/System/Library/PrivateFrameworks/ToneLibrary.framework/ToneLibrary
+MobilePhone|/Applications/MobilePhone.app/MobilePhone
+Preferences|/Applications/Preferences.app/Preferences
+MobileGestalt|/usr/lib/libMobileGestalt.dylib
+FrontBoard|/System/Library/PrivateFrameworks/FrontBoard.framework/FrontBoard
+TelephonyUI|/System/Library/PrivateFrameworks/TelephonyUI.framework/TelephonyUI
+EOF
+          while IFS='|' read -r NAME PATHX; do
+            echo "=== $NAME $PATHX" | tee -a report/extract.txt
+            mkdir -p "out/$NAME"
+            timeout 900 ./ipsw dyld extract "$URL" "$PATHX" --device iPhone14,2 -o "out/$NAME" >> report/extract.txt 2>&1 || echo "failed $NAME" | tee -a report/extract.txt
+          done < list.txt
+          find out -type f -printf '%s %p\n' | sort -nr | head -60
+      - name: Scan writable paths and tweak surfaces
+        run: |
+          {
+            echo '--- files ---'
+            find out -type f -printf '%s %p\n' | sort -nr
+            for f in $(find out -type f); do
+              echo
+              echo "=== $f"
+              strings -a "$f" | grep -E 'Library/Caches|Library/Preferences|Application Support|/var/mobile|/private/var|BundleIdentifier|bundleIdentifier|TelephonyUI-|PosterBoard|SpringBoard|MobileGestalt|StatusBar|Carrier|wallpaper|Wallpaper|ringtone|Ringtone|sound|Sound|Icon|icon|ControlCenter|Badge|badge|Font|font|Network|WiFi|wifi|Battery|battery|Clock|clock|Canvas|canvas' | grep -vE '^/Library/Caches/com.apple.xbs|TemporaryDirectory|Sources/.*\.swift$|\.dSYM' | sort -u | head -400
+            done
+          } > report/surfaces.txt 2>&1
+          wc -l report/surfaces.txt
+          head -200 report/surfaces.txt
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-full-24C69
+          path: report
+          if-no-files-found: ignore
