@@ -22,7 +22,9 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq aria2 p7zip-full
+          sudo apt-get install -y -qq aria2 p7zip-full apfs-fuse fuse3 libfuse3-dev
+          which apfs-fuse || (sudo snap install apfs-fuse || true)
+          which apfs-fuse || true
           curl -s https://api.github.com/repos/blacktop/ipsw/releases/latest | jq -r '.assets[] | select(.name|test("^ipsw_.*linux_x86_64\\.tar\\.gz$")) | .browser_download_url' | head -n1 > url.txt
           curl -sL "$(cat url.txt)" | tar xz
           ./ipsw version
@@ -34,7 +36,7 @@ jobs:
         run: |
           mkdir -p out report
           ./ipsw extract --dyld --output out iPhone14,2_27.3_24C69_Restore.ipsw > report/dsc-extract.txt 2>&1 || true
-          tail -20 report/dsc-extract.txt
+          tail -40 report/dsc-extract.txt
           find out -maxdepth 2 -type f -printf '%s %p\n' | sort -nr | head -20
       - name: Search keypad strings
         run: |
@@ -43,17 +45,10 @@ jobs:
           if [ -z "$DSC" ]; then echo 'no dsc extracted'; exit 0; fi
           ./ipsw dyld info "$DSC" > report/dsc-info.txt 2>&1 || true
           ./ipsw dyld str "$DSC" "TelephonyUI-10" "TelephonyUI-9" "TelephonyUI-8" "--mask.png" "--white.png" "mobilephone" > report/dsc-strings.txt 2>&1 || true
-          head -120 report/dsc-strings.txt
+          head -200 report/dsc-strings.txt
           echo '--- strings dump ---' > report/strings.txt
-          strings -a "$DSC" | grep -E 'TelephonyUI-|--mask\.png|--white\.png|/Library/Caches/Telephony|com\.apple\.mobilephone|MCMMetadataIdentifier' | sort -u | head -300 >> report/strings.txt || true
+          strings -a "$DSC" | grep -E 'TelephonyUI-|--mask\.png|--white\.png|/Library/Caches/Telephony|com\.apple\.mobilephone|MCMMetadataIdentifier' | sort -u | head -400 >> report/strings.txt || true
           cat report/strings.txt
-      - name: Extract Phone related dylibs
-        run: |
-          mkdir -p dylibs
-          for n in MobilePhone TelephonyUI InCallService CallKit PhoneNumberKit; do ./ipsw dyld extract "$PWD/iPhone14,2_27.3_24C69_Restore.ipsw" "$n" --device iPhone14,2 -o dylibs >/dev/null 2>&1 || true; done
-          ls -la dylibs
-          for f in dylibs/*; do echo "== $f"; strings -a "$f" | grep -E 'TelephonyUI-|--mask\.png|/Library/Caches/|mobilephone' | sort -u | head -40; done > report/dylib-strings.txt 2>&1 || true
-          cat report/dylib-strings.txt
       - name: Upload report
         if: always()
         uses: actions/upload-artifact@v4
