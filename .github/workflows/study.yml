@@ -19,35 +19,30 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/jvm /usr/local/.ghcup /opt/hostedtoolcache /usr/share/swift /usr/local/share/nvm
           sudo apt-get clean
           df -h /
-      - name: Install tools
+      - name: Install ipsw
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq aria2 p7zip-full apfs-fuse fuse3 libfuse3-dev
-          which apfs-fuse || (sudo snap install apfs-fuse || true)
-          which apfs-fuse || true
-          curl -s https://api.github.com/repos/blacktop/ipsw/releases/latest | jq -r '.assets[] | select(.name|test("^ipsw_.*linux_x86_64\\.tar\\.gz$")) | .browser_download_url' | head -n1 > url.txt
+          curl -s https://api.github.com/repos/blacktop/ipsw/releases/latest | jq -r '.assets[] | select(.name|test("^ipsw_.*linux_x86_64\\\\.tar\\\\.gz$")) | .browser_download_url' | head -n1 > url.txt
           curl -sL "$(cat url.txt)" | tar xz
           ./ipsw version
-      - name: Download IPSW
-        run: |
-          aria2c -x 16 -s 16 -k 10M -o iPhone14,2_27.3_24C69_Restore.ipsw "https://updates.cdn-apple.com/2026FallFCS/a78b8702-7658-49ec-a510-29b8e47ba505/iPhone14,2_27.3_24C69_Restore.ipsw"
-          ls -lh *.ipsw
-      - name: Extract dyld shared cache
+      - name: Extract frameworks from dyld cache (remote)
         run: |
           mkdir -p out report
-          ./ipsw extract --dyld --output out iPhone14,2_27.3_24C69_Restore.ipsw > report/dsc-extract.txt 2>&1 || true
-          tail -40 report/dsc-extract.txt
-          find out -maxdepth 2 -type f -printf '%s %p\n' | sort -nr | head -20
-      - name: Search keypad strings
+          URL="https://updates.cdn-apple.com/2026FallFCS/a78b8702-7658-49ec-a510-29b8e47ba505/iPhone14,2_27.3_24C69_Restore.ipsw"
+          for FW in TelephonyUI SpringBoard UIKitCore MobilePhone; do
+            echo "=== $FW" | tee -a report/extract.txt
+            timeout 1100 ./ipsw dyld extract "$URL" "$FW" --device iPhone14,2 -o out >> report/extract.txt 2>&1 || echo "failed $FW" | tee -a report/extract.txt
+          done
+          find out -type f -printf '%s %p\\n' | sort -nr | head -40
+      - name: Analyze keypad theme loading
         run: |
-          DSC=$(find out -name 'dyld_shared_cache*' -type f | head -1)
-          echo "DSC=$DSC"
-          if [ -z "$DSC" ]; then echo 'no dsc extracted'; exit 0; fi
-          ./ipsw dyld info "$DSC" > report/dsc-info.txt 2>&1 || true
-          ./ipsw dyld str "$DSC" "TelephonyUI-10" "TelephonyUI-9" "TelephonyUI-8" "--mask.png" "--white.png" "mobilephone" > report/dsc-strings.txt 2>&1 || true
-          head -200 report/dsc-strings.txt
-          echo '--- strings dump ---' > report/strings.txt
-          strings -a "$DSC" | grep -E 'TelephonyUI-|--mask\.png|--white\.png|/Library/Caches/Telephony|com\.apple\.mobilephone|MCMMetadataIdentifier' | sort -u | head -400 >> report/strings.txt || true
+          {
+            echo '--- files ---'
+            find out -type f -printf '%s %p\\n' | sort -nr
+            for f in $(find out -type f); do
+              echo "=== $f"
+              strings -a "$f" | grep -E 'TelephonyUI-|TPFileStorageManager|imageWithName|imageForCharacter|urlForFileSystem|%\\.0f|carplay|mask\\.png|white\\.png|Library/Caches' | sort -u | head -200
+            done
+          } > report/strings.txt 2>&1
           cat report/strings.txt
       - name: Upload report
         if: always()
