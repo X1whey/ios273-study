@@ -1,0 +1,42 @@
+name: study
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/jvm /usr/local/.ghcup /opt/hostedtoolcache /usr/share/swift /usr/local/share/nvm
+          sudo apt-get clean
+          df -h /
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq aria2 p7zip-full
+          curl -s https://api.github.com/repos/blacktop/ipsw/releases/latest | jq -r '.assets[] | select(.name|test("linux_amd64")) | .browser_download_url' | head -n1 > url.txt
+          cat url.txt
+          curl -sL "$(cat url.txt)" | tar xz
+          ./ipsw version || true
+      - name: Download IPSW
+        run: |
+          aria2c -x 16 -s 16 -k 10M -o iPhone14,2_27.3_24C65_Restore.ipsw "https://updates.cdn-apple.com/2026FallFCS/69b44635-0b38-4c86-91c9-77269f0e4c52/iPhone14,2_27.3_24C65_Restore.ipsw"
+          ls -lh *.ipsw
+          df -h /
+      - name: Inspect and extract
+        run: |
+          mkdir -p out report
+          ./ipsw info iPhone14,2_27.3_24C65_Restore.ipsw > report/ipsw-info.txt 2>&1 || true
+          head -80 report/ipsw-info.txt
+          ./ipsw extract --output out iPhone14,2_27.3_24C65_Restore.ipsw > report/extract.txt 2>&1 || true
+          tail -60 report/extract.txt
+          find out -maxdepth 3 -type f -printf '%s %p\n' | sort -nr | head -50 || true
