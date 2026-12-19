@@ -29,14 +29,14 @@ jobs:
           ./ipsw version || true
       - name: Download IPSW
         run: |
-          aria2c -x 16 -s 16 -k 10M -o iPhone14,2_27.3_24C65_Restore.ipsw "https://updates.cdn-apple.com/2026FallFCS/69b44635-0b38-4c86-91c9-77269f0e4c52/iPhone14,2_27.3_24C65_Restore.ipsw"
+          aria2c -x 16 -s 16 -k 10M -o iPhone14,2_27.3_24C69_Restore.ipsw "https://updates.cdn-apple.com/2026FallFCS/a78b8702-7658-49ec-a510-29b8e47ba505/iPhone14,2_27.3_24C69_Restore.ipsw"
           ls -lh *.ipsw
           df -h /
       - name: Inspect and extract
         run: |
           mkdir -p out report
-          ./ipsw info iPhone14,2_27.3_24C65_Restore.ipsw > report/ipsw-info.txt 2>&1 || true
+          ./ipsw info iPhone14,2_27.3_24C69_Restore.ipsw > report/ipsw-info.txt 2>&1 || true
           head -80 report/ipsw-info.txt
-          ./ipsw extract --output out iPhone14,2_27.3_24C65_Restore.ipsw > report/extract.txt 2>&1 || true
+          ./ipsw extract --output out iPhone14,2_27.3_24C69_Restore.ipsw > report/extract.txt 2>&1 || true
           tail -60 report/extract.txt
           find out -maxdepth 3 -type f -printf '%s %p\n' | sort -nr | head -50 || true
