@@ -21,7 +21,8 @@ jobs:
           df -h /
       - name: Install ipsw
         run: |
-          curl -s https://api.github.com/repos/blacktop/ipsw/releases/latest | jq -r '.assets[] | select(.name|test("^ipsw_.*linux_x86_64\\\\.tar\\\\.gz$")) | .browser_download_url' | head -n1 > url.txt
+          curl -s https://api.github.com/repos/blacktop/ipsw/releases/latest | jq -r '.assets[] | select(.name|test("linux_x86_64[.]tar[.]gz$")) | .browser_download_url' | head -n1 > url.txt
+          cat url.txt
           curl -sL "$(cat url.txt)" | tar xz
           ./ipsw version
       - name: Extract frameworks from dyld cache (remote)
@@ -32,15 +33,15 @@ jobs:
             echo "=== $FW" | tee -a report/extract.txt
             timeout 1100 ./ipsw dyld extract "$URL" "$FW" --device iPhone14,2 -o out >> report/extract.txt 2>&1 || echo "failed $FW" | tee -a report/extract.txt
           done
-          find out -type f -printf '%s %p\\n' | sort -nr | head -40
+          find out -type f -printf '%s %p\n' | sort -nr | head -40
       - name: Analyze keypad theme loading
         run: |
           {
             echo '--- files ---'
-            find out -type f -printf '%s %p\\n' | sort -nr
+            find out -type f -printf '%s %p\n' | sort -nr
             for f in $(find out -type f); do
               echo "=== $f"
-              strings -a "$f" | grep -E 'TelephonyUI-|TPFileStorageManager|imageWithName|imageForCharacter|urlForFileSystem|%\\.0f|carplay|mask\\.png|white\\.png|Library/Caches' | sort -u | head -200
+              strings -a "$f" | grep -E 'TelephonyUI-|TPFileStorageManager|imageWithName|imageForCharacter|urlForFileSystem|carplay|mask[.]png|white[.]png|Library/Caches' | sort -u | head -200
             done
           } > report/strings.txt 2>&1
           cat report/strings.txt
