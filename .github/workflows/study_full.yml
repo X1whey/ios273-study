@@ -28,28 +28,12 @@ jobs:
         run: |
           mkdir -p out report
           URL="https://updates.cdn-apple.com/2026FallFCS/a78b8702-7658-49ec-a510-29b8e47ba505/iPhone14,2_27.3_24C69_Restore.ipsw"
-          cat > list.txt <<'EOF'
-SpringBoard|/System/Library/PrivateFrameworks/SpringBoard.framework/SpringBoard
-SpringBoardHome|/System/Library/PrivateFrameworks/SpringBoardHome.framework/SpringBoardHome
-SpringBoardUIServices|/System/Library/PrivateFrameworks/SpringBoardUIServices.framework/SpringBoardUIServices
-BackBoardServices|/System/Library/PrivateFrameworks/BackBoardServices.framework/BackBoardServices
-PosterBoard|/System/Library/PrivateFrameworks/PosterBoard.framework/PosterBoard
-PosterKit|/System/Library/PrivateFrameworks/PosterKit.framework/PosterKit
-Wallpaper|/System/Library/PrivateFrameworks/Wallpaper.framework/Wallpaper
-ControlCenterUI|/System/Library/PrivateFrameworks/ControlCenterUI.framework/ControlCenterUI
-IconServices|/System/Library/PrivateFrameworks/IconServices.framework/IconServices
-ToneLibrary|/System/Library/PrivateFrameworks/ToneLibrary.framework/ToneLibrary
-MobilePhone|/Applications/MobilePhone.app/MobilePhone
-Preferences|/Applications/Preferences.app/Preferences
-MobileGestalt|/usr/lib/libMobileGestalt.dylib
-FrontBoard|/System/Library/PrivateFrameworks/FrontBoard.framework/FrontBoard
-TelephonyUI|/System/Library/PrivateFrameworks/TelephonyUI.framework/TelephonyUI
-EOF
-          while IFS='|' read -r NAME PATHX; do
+          ITEMS="SpringBoard|/System/Library/PrivateFrameworks/SpringBoard.framework/SpringBoard;SpringBoardHome|/System/Library/PrivateFrameworks/SpringBoardHome.framework/SpringBoardHome;SpringBoardUIServices|/System/Library/PrivateFrameworks/SpringBoardUIServices.framework/SpringBoardUIServices;BackBoardServices|/System/Library/PrivateFrameworks/BackBoardServices.framework/BackBoardServices;PosterBoard|/System/Library/PrivateFrameworks/PosterBoard.framework/PosterBoard;PosterKit|/System/Library/PrivateFrameworks/PosterKit.framework/PosterKit;Wallpaper|/System/Library/PrivateFrameworks/Wallpaper.framework/Wallpaper;ControlCenterUI|/System/Library/PrivateFrameworks/ControlCenterUI.framework/ControlCenterUI;IconServices|/System/Library/PrivateFrameworks/IconServices.framework/IconServices;ToneLibrary|/System/Library/PrivateFrameworks/ToneLibrary.framework/ToneLibrary;MobilePhone|/Applications/MobilePhone.app/MobilePhone;Preferences|/Applications/Preferences.app/Preferences;MobileGestalt|/usr/lib/libMobileGestalt.dylib;FrontBoard|/System/Library/PrivateFrameworks/FrontBoard.framework/FrontBoard;TelephonyUI|/System/Library/PrivateFrameworks/TelephonyUI.framework/TelephonyUI"
+          echo "$ITEMS" | tr ';' '\n' | while IFS='|' read -r NAME PATHX; do
             echo "=== $NAME $PATHX" | tee -a report/extract.txt
             mkdir -p "out/$NAME"
             timeout 900 ./ipsw dyld extract "$URL" "$PATHX" --device iPhone14,2 -o "out/$NAME" >> report/extract.txt 2>&1 || echo "failed $NAME" | tee -a report/extract.txt
-          done < list.txt
+          done
           find out -type f -printf '%s %p\n' | sort -nr | head -60
       - name: Scan writable paths and tweak surfaces
         run: |
